@@ -164,7 +164,7 @@ resource "railway_service" "app" {
 resource "railway_service" "redis" {
   project_id                 = railway_project.bank_sample.id
   name                       = "redis"
-  source_image               = "redis:7.4.1-alpine"
+  source_image               = "redis:7.4.12-alpine"
   start_command              = "sh -c 'exec redis-server --requirepass \"$REDIS_PASSWORD\" --bind :: 0.0.0.0 --save \"\" --appendonly no --maxmemory 64mb --maxmemory-policy volatile-ttl'"
   restart_policy_type        = "ON_FAILURE"
   restart_policy_max_retries = 5
