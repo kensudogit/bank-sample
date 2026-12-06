@@ -107,7 +107,7 @@ public class ApiGuardInterceptor extends AbstractInterceptor {
             // 参照の API で、その API のスコープを Agent が持っているときだけ（設定のない API は Agent から使えない＝既定は拒否）
             if (user == null || agentScope == null || !"GET".equals(method) || !scopes.contains(agentScope)) {
                 AuditService.getDefault().record(user, request.getHeader("X-Bank-Delegated-User"), actionName, null,
-                        AuditService.DENIED, "AGENT_SCOPE " + agentContext + " scope=" + agentScope, clientIp(request));
+                        AuditService.DENIED, withForwarded("AGENT_SCOPE " + agentContext + " scope=" + agentScope, request), clientIp(request));
                 return reject(action, user == null ? ErrorCode.UNAUTHENTICATED : ErrorCode.FORBIDDEN);
             }
         } else if ("app-token".equals(auth)) {
@@ -132,7 +132,7 @@ public class ApiGuardInterceptor extends AbstractInterceptor {
             if (!allowed) {
                 // 権限外の操作の試みは不正の兆候になり得るため、GET でも DENIED として記録する
                 AuditService.getDefault().record(user, null, actionName, null, AuditService.DENIED,
-                        ErrorCode.FORBIDDEN.name(), clientIp(request));
+                        withForwarded(ErrorCode.FORBIDDEN.name(), request), clientIp(request));
                 return reject(action, ErrorCode.FORBIDDEN);
             }
         }
@@ -182,7 +182,8 @@ public class ApiGuardInterceptor extends AbstractInterceptor {
             AuditService.getDefault().record(who, api == null ? null : api.getAuditUserHint(), actionName,
                     api == null ? null : api.getAuditTarget(),
                     "success".equals(finalCode) ? AuditService.SUCCESS : AuditService.FAILURE,
-                    withAgent(replayed[0] != null ? replayed[0] : api == null ? null : api.getAuditDetail(), via), clientIp(request),
+                    withForwarded(withAgent(replayed[0] != null ? replayed[0] : api == null ? null : api.getAuditDetail(), via), request),
+                    clientIp(request),
                     api == null ? null : api.getRequestKey());
         }
         return finalCode;
@@ -210,6 +211,16 @@ public class ApiGuardInterceptor extends AbstractInterceptor {
      */
     static String clientIp(HttpServletRequest request) {
         return com.example.bank.support.ClientIp.resolve(request.getHeader("X-Forwarded-For"), request.getRemoteAddr());
+    }
+
+    /**
+     * 監査ログの detail に、受け取った X-Forwarded-For の全体と直接の接続元を添える
+     * （社内から使う利用者は IP を偽れるため、判定に使った値とは別に元の経路を残す。{@link com.example.bank.support.ClientIp#auditNote}）。
+     */
+    static String withForwarded(String detail, HttpServletRequest request) {
+        String note = com.example.bank.support.ClientIp.auditNote(request.getHeader("X-Forwarded-For"), request.getRemoteAddr());
+        if (note == null) return detail;
+        return detail == null ? note : detail + " " + note;
     }
 
     // 再送時に同じ応答を返せるよう、成功時の data を JSON 文字列にして保存する

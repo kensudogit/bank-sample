@@ -38,6 +38,29 @@ public final class ClientIp {
         return leftmostTrusted != null ? leftmostTrusted : remoteAddr;
     }
 
+    /** 監査ログに残す X-Forwarded-For の最大文字数（detail 列は 400 文字） */
+    static final int MAX_CHAIN = 150;
+
+    /**
+     * 監査ログの detail に添える経路の記録（例 {@code xff=[1.2.3.4, 172.18.0.1] peer=10.0.0.9}）。
+     * <p>
+     * 本当の利用者が社内のアドレスから使っている場合、経路上のプロキシがすべて「信頼できる」側になるため、
+     * ブラウザが X-Forwarded-For の左に書いた値と区別できず、{@link #resolve} はそれを利用者の IP とみなしてしまう。
+     * 判定では見分けられないので、受け取った X-Forwarded-For の全体と直接の接続元をそのまま残し、
+     * 後から調べるときに偽装を見つけられるようにする。
+     *
+     * @param forwardedFor X-Forwarded-For ヘッダーの値（null 可）
+     * @param remoteAddr   直接の接続元
+     * @return 添える文字列。X-Forwarded-For がなければ null
+     */
+    public static String auditNote(String forwardedFor, String remoteAddr) {
+        if (forwardedFor == null || forwardedFor.trim().isEmpty()) return null;
+        // 制御文字（改行など）は監査ログの表示を崩すので空白にする。長すぎる値は切り詰める
+        String chain = forwardedFor.replaceAll("\\p{Cntrl}", " ").trim();
+        if (chain.length() > MAX_CHAIN) chain = chain.substring(0, MAX_CHAIN) + "...";
+        return "xff=[" + chain + "] peer=" + remoteAddr;
+    }
+
     /** @return 直接の接続元が、X-Forwarded-For を付け足す社内のプロキシなら true */
     static boolean isTrustedProxy(String remoteAddr) {
         InetAddress address = parseLiteral(remoteAddr == null ? null : remoteAddr.trim());

@@ -224,4 +224,16 @@ class ApiGuardInterceptorTest {
         assertEquals("success", r);
         assertEquals(1, invoked);
     }
+
+    @Test
+    void auditDetailCarriesTheForwardedChainAndPeer() {
+        HttpServletRequest viaProxy = FakeHttp.request().remoteAddr("10.0.0.9")
+                .header("X-Forwarded-For", "203.0.113.99, 172.18.0.1").build();
+        assertEquals("FORBIDDEN xff=[203.0.113.99, 172.18.0.1] peer=10.0.0.9", ApiGuardInterceptor.withForwarded("FORBIDDEN", viaProxy));
+        assertEquals("xff=[203.0.113.99, 172.18.0.1] peer=10.0.0.9", ApiGuardInterceptor.withForwarded(null, viaProxy));
+        // ヘッダーがなければ detail はそのまま
+        HttpServletRequest direct = FakeHttp.request().remoteAddr("10.0.0.9").build();
+        assertEquals("FORBIDDEN", ApiGuardInterceptor.withForwarded("FORBIDDEN", direct));
+        assertNull(ApiGuardInterceptor.withForwarded(null, direct));
+    }
 }

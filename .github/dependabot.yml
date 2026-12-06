@@ -1,0 +1,10 @@
+# GitHub Actions はコミット SHA に固定しているため、Dependabot が新しい版への更新 PR を作る（版はコメントで併記）
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns: ["*"]

@@ -51,4 +51,27 @@ class ClientIpTest {
             assertFalse(ClientIp.isTrustedProxy(untrusted), untrusted);
         }
     }
+
+    @Test
+    void auditNoteKeepsTheRawChainSoInternalSpoofingStaysVisible() {
+        // 社内から使う利用者が左に偽の IP を書くと resolve はそれを採用してしまう（判定では見分けられない）
+        String forged = "203.0.113.99, 172.18.0.1, 172.18.0.6";
+        assertEquals("203.0.113.99", ClientIp.resolve(forged, KONG));
+        // その代わり、受け取った経路の全体と直接の接続元が監査ログに残る
+        assertEquals("xff=[203.0.113.99, 172.18.0.1, 172.18.0.6] peer=" + KONG, ClientIp.auditNote(forged, KONG));
+    }
+
+    @Test
+    void auditNoteIsOmittedWithoutHeaderAndSanitizesTheValue() {
+        assertNull(ClientIp.auditNote(null, KONG));
+        assertNull(ClientIp.auditNote("  ", KONG));
+        // 改行などの制御文字で監査ログの表示を崩させない
+        String sanitized = ClientIp.auditNote("1.2.3.4\r\nFAKE, 10.0.0.5", KONG);
+        assertFalse(sanitized.contains("\r") || sanitized.contains("\n"), sanitized);
+        assertTrue(sanitized.startsWith("xff=[1.2.3.4  FAKE, 10.0.0.5]"), sanitized);
+        // 長い値は切り詰める（detail 列は 400 文字）
+        String note = ClientIp.auditNote(String.join(", ", java.util.Collections.nCopies(100, "10.0.0.1")), KONG);
+        assertTrue(note.length() <= ClientIp.MAX_CHAIN + 30, note);
+        assertTrue(note.contains("...]"), note);
+    }
 }
