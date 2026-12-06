@@ -15,6 +15,8 @@
 #   migrate … 作成済みの Oracle に db/init の 13・14 を一度だけ適用する（初回作成時は自動で実行される）
 #   cleanup … 廃止した API キー（KONG_KEY_*・INTEGRATION_OPS_KEY）を削除する（新しい構成が動いてから）
 #   deploy  … GitHub を経由せずに各サービスのソースを直接アップロードしてデプロイする（通常は main への push で自動）
+#   demo-password … デモ利用者（顧客・窓口・役席）のパスワードをランダムな値に変える（README の公開パスワードを使わせない）。
+#                   ハッシュだけを oracle の BANK_DEMO_PASSWORD_HASH に設定し、パスワードはこの端末に一度だけ表示する
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -51,6 +53,8 @@ secrets() {
   log "liberty（DB の接続情報は oracle の変数を参照。Kong と共有するシークレット）"
   ref    liberty BANK_DB_PASSWORD '${{oracle.APP_USER_PASSWORD}}'
   secret liberty BANK_GATEWAY_SECRET BANK_GATEWAY_SECRET
+  # 公開 URL は HTTPS なので、セッション Cookie を HTTPS のみで送る（server.xml の既定は false）
+  ref    liberty BANK_COOKIE_SECURE 'true'
 
   log "redis"
   secret redis REDIS_PASSWORD REDIS_PASSWORD
@@ -109,6 +113,18 @@ migrate() {
     bash /container-entrypoint-initdb.d/14_audit_protection.sh'
 }
 
+demo_password() {
+  log "デモ利用者のパスワードを変更（oracle の BANK_DEMO_PASSWORD_HASH。反映は oracle の再起動時：db/startdb/20_demo_password.sh）"
+  local py password hash
+  py=$(command -v python3 || command -v python) || { echo "python が必要です" >&2; exit 1; }
+  # 英数字 16 文字に、規則（英字と数字を含む）を必ず満たす接頭辞・接尾辞を付ける
+  password="Demo-$(openssl rand -base64 32 | tr -dc 'A-Za-z0-9' | head -c 16)9a"
+  hash=$(printf '%s' "$password" | "$py" "$ROOT/deploy/pbkdf2_hash.py")
+  printf '%s' "$hash" | railway variable set BANK_DEMO_PASSWORD_HASH --stdin --service oracle >/dev/null
+  printf '\nデモ利用者（yamada・sato・suzuki・takahashi・teller1・supervisor1・supervisor2）の新しいパスワード：\n  %s\n' "$password"
+  echo "この値は保存されません。必要な人に安全な経路で渡してください（oracle の再デプロイ後に有効）。"
+}
+
 deploy() {
   log "デプロイ（oracle → liberty → auth → mule → kong → frontend）"
   railway up db --path-as-root --service oracle --detach -m "oracle"
@@ -124,5 +140,6 @@ case "${1:-}" in
   migrate) migrate ;;
   cleanup) cleanup ;;
   deploy) deploy ;;
-  *) echo "usage: $0 [secrets|migrate|cleanup|deploy]" >&2; exit 2 ;;
+  demo-password) demo_password ;;
+  *) echo "usage: $0 [secrets|migrate|cleanup|deploy|demo-password]" >&2; exit 2 ;;
 esac

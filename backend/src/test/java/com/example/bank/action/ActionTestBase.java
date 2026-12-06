@@ -51,7 +51,7 @@ abstract class ActionTestBase {
 
     /** ApiGuardInterceptor と同じく、ログイン中の利用者を設定する。 */
     static <A extends BaseApiAction> A as(LoginUser user, A action) {
-        action.setLoginUser(user);
+        action.bindLoginUser(user);
         return action;
     }
 

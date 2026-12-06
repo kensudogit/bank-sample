@@ -136,7 +136,7 @@ public class ApiGuardInterceptor extends AbstractInterceptor {
                 return reject(action, ErrorCode.FORBIDDEN);
             }
         }
-        if (action instanceof BaseApiAction) ((BaseApiAction) action).setLoginUser(user);
+        if (action instanceof BaseApiAction) ((BaseApiAction) action).bindLoginUser(user);
 
         BaseApiAction api = action instanceof BaseApiAction ? (BaseApiAction) action : null;
         // ラムダ式の中から値を書き戻すため、要素 1 つの配列で受け渡す（ローカル変数は実質 final でなければならない）
@@ -205,13 +205,11 @@ public class ApiGuardInterceptor extends AbstractInterceptor {
     }
 
     /**
-     * 利用者の IP。フロントエンド（Next.js）経由の場合は X-Forwarded-For の先頭。
-     * 本番では信頼できるプロキシからの X-Forwarded-For だけを採用すること。
+     * 利用者の IP。X-Forwarded-For の先頭はブラウザが偽れるため、右から社内のプロキシを読み飛ばした
+     * 最初のアドレスを使う（{@link com.example.bank.support.ClientIp}）。
      */
-    private static String clientIp(HttpServletRequest request) {
-        String xff = request.getHeader("X-Forwarded-For");
-        if (xff != null && !xff.trim().isEmpty()) return xff.split(",")[0].trim();
-        return request.getRemoteAddr();
+    static String clientIp(HttpServletRequest request) {
+        return com.example.bank.support.ClientIp.resolve(request.getHeader("X-Forwarded-For"), request.getRemoteAddr());
     }
 
     // 再送時に同じ応答を返せるよう、成功時の data を JSON 文字列にして保存する

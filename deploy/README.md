@@ -12,7 +12,7 @@ kong ─ redis（レート制限を全台で共有）
 | サービス | ソース | 公開 | 備考 |
 |---|---|---|---|
 | oracle | `db/`（gvenzl/oracle-free ＋ `db/init`） | なし | ボリューム `/opt/oracle/oradata`（root 所有でマウントされるため `railway-entrypoint.sh` が所有者を直す）。初回起動で SQL を実行 |
-| liberty | `backend/` | なし | `BANK_GATEWAY_SECRET`（Kong と共有。ないと業務 API は 503）、`BANK_COOKIE_SECURE=true` |
+| liberty | `backend/` | なし | `BANK_GATEWAY_SECRET`（Kong と共有。ないと業務 API は 503）、`BANK_COOKIE_SECURE=true`（Terraform と `railway.sh secrets` の両方で設定） |
 | auth | `integration/auth-server/` | なし | OAuth 2.0 のトークン発行。連携先へは Kong の `/oauth2/token` で公開 |
 | mule | `integration/mule-compat/` | なし | 8443（mTLS・Kong だけ）／8081（`/live`・`/metrics`） |
 | kong | `integration/kong/` | あり（連携先用） | 画面用の `/bank/api` は社内名（`kong.railway.internal:8000`）でしか受け付けない |
@@ -48,7 +48,10 @@ oracle の再デプロイ（`db/**` の変更、または Redeploy）で反映�
 
 ## 注意
 
-- デモユーザーのパスワードは README に公開されています（`BankDemo#2026`）。公開 URL では誰でもログインできるため、
-  架空データ以外を入れないでください。必要なら公開ドメインを外すか、各ユーザーのパスワードを変更してください。
+- README に載っているデモユーザーのパスワード（`BankDemo#2026`）はローカル用です。公開 URL では窓口・役席を含めて
+  誰でもログインできてしまうため、Railway では `bash deploy/railway.sh demo-password` で別のパスワードにします。
+  ランダムなパスワードを作り、PBKDF2 のハッシュだけを oracle の `BANK_DEMO_PASSWORD_HASH` に設定して、パスワードは端末に一度だけ表示します。
+  oracle の再起動時に `db/startdb/20_demo_password.sh` が 7 名のデモユーザーに適用します（デモ中に変えたパスワードも起動のたびに戻ります）。
+  パスワードを変えるときは、もう一度実行して oracle を再デプロイしてください。架空データ以外は入れないでください。
 - Oracle は常時 2 GB 前後のメモリを使います。Railway の料金（使用量課金）を確認してください。
 - 連携先のクライアントシークレットは `.env.railway` の `OAUTH_SECRET_*` です。安全な経路で渡してください。

@@ -38,6 +38,33 @@ class BaseApiActionTest extends ActionTestBase {
         assertEquals(ErrorCode.VALIDATION_ERROR, assertThrows(BankException.class, r::run).getCode());
     }
 
+    /**
+     * 要求の JSON 本文に "loginUser" を入れても、ログイン中の利用者は差し替わらない（json インターセプターは
+     * struts.parameters.requireAnnotations を見ずに、すべての JavaBeans セッターへ本文を流し込むため）。
+     */
+    @Test
+    void jsonBodyCannotReplaceTheLoginUser() throws Exception {
+        Probe p = probe(YAMADA);
+        Map<String, Object> forged = new java.util.HashMap<>();
+        forged.put("userId", "supervisor1");
+        forged.put("role", LoginUser.SUPERVISOR);
+        forged.put("customerId", null);
+        Map<String, Object> body = new java.util.HashMap<>();
+        body.put("loginUser", forged);
+        body.put("role", LoginUser.SUPERVISOR);
+        new org.apache.struts2.json.JSONPopulator().populateObject(p, body);
+        assertEquals("yamada", p.whoAmI());
+        assertEquals("CU0001", p.scope());
+        assertFalse(p.supervisor());
+        // どの Action にも loginUser を書き込める JavaBeans のプロパティがない
+        for (java.beans.PropertyDescriptor d : java.beans.Introspector.getBeanInfo(Probe.class).getPropertyDescriptors()) {
+            assertFalse("loginUser".equals(d.getName()) && d.getWriteMethod() != null, d.getName());
+            if (d.getWriteMethod() != null) {
+                assertNotEquals(LoginUser.class, d.getPropertyType(), d.getName());
+            }
+        }
+    }
+
     @Test
     void okAndFailShapeTheResponse() {
         Probe p = probe(TELLER);

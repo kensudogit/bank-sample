@@ -39,7 +39,7 @@ Oracle 23ai（スキーマ BANK）
 
 /** 「5 分で一通り試す」の手順 */
 const quickFlow = [
-  "supervisor1 でログイン（パスワード BankDemo#2026）",
+  "supervisor1 でログイン（パスワードは README の「ログインとデモユーザー」。公開環境は運用者が設定した値）",
   "「口座一覧」で 1000001 を開き、入金 10,000 円 → 取引履歴に反映されることを確認",
   "「振込・振替」で 1000001 → 1000003 へ 3,000 円を振込（入力 → 確認 → 完了）",
   "「顧客・口座開設」で申込 → 本人確認（受付者とは別の役席）→ 普通預金を開設",
@@ -62,7 +62,7 @@ const doList = [
 
 const dontList = [
   "実在の氏名・口座番号・本人確認書類番号を入力しない（架空データ専用）",
-  "デモ用パスワード（BankDemo#2026）を他の環境で使わない",
+  "README のデモ用パスワードを公開環境や他のシステムで使わない",
   "DB の残高を SQL で直接書き換えない（取引元帳の整合性検証でジョブが失敗する）",
 ] as const;
 
@@ -83,7 +83,7 @@ const steps = [
     items: [
       "docker compose up -d --build（初回は Oracle の DB 作成に数分）",
       "docker compose ps ですべて healthy になったら http://localhost:3000",
-      "デモユーザーのパスワードはすべて BankDemo#2026（役割は下の表）",
+      "デモユーザーのパスワードは README の「ログインとデモユーザー」を参照（役割は下の表）",
       "窓口で発行した顧客ログインは初回ログイン時にパスワード変更が必要",
     ],
   },
@@ -413,7 +413,7 @@ export function UsageGuidePanel({ open, onClose }: Props) {
           <section className={styles.featured} aria-label="役割">
             <div className={styles.featuredHead}>
               <span className={styles.featuredBadge}>Roles</span>
-              <strong>ログインと役割（パスワード BankDemo#2026）</strong>
+              <strong>ログインと役割</strong>
             </div>
             <table className={styles.table}>
               <thead>

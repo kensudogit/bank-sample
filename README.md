@@ -103,7 +103,8 @@ docker compose exec oracle bash -c "sqlplus -s / as sysdba @/container-entrypoin
 
 ## ログインとデモユーザー
 
-すべての画面・API はログインが必要です（`/health` を除く）。デモユーザーのパスワードはすべて `BankDemo#2026` です（架空データ用。実環境では使用しないでください）。
+すべての画面・API はログインが必要です（`/health` を除く）。ローカル（docker compose）のデモユーザーのパスワードはすべて `BankDemo#2026` です（架空データ用。実環境では使用しないでください）。
+公開環境（Railway）では `bash deploy/railway.sh demo-password` で別のパスワードに置き換えます（[deploy/README.md](deploy/README.md)）。
 
 | 利用者ID | 役割 | できること |
 |---|---|---|

@@ -77,8 +77,12 @@ public abstract class BaseApiAction extends ActionSupport {
 
     // ---- authentication / authorization ----
 
-    /** ApiGuardInterceptor から設定される（未ログインの公開 API では null）。 */
-    public void setLoginUser(LoginUser loginUser) { this.loginUser = loginUser; }
+    /**
+     * ApiGuardInterceptor から設定される（未ログインの公開 API では null）。
+     * set〜 という名前にしない：JavaBeans のセッターにすると、要求の JSON 本文（json インターセプター）や
+     * パラメータの取り込みの対象になり、本文の "loginUser" でログイン中の利用者を差し替えられる恐れがあるため。
+     */
+    public void bindLoginUser(LoginUser loginUser) { this.loginUser = loginUser; }
 
     /** @return ログイン中の利用者（未ログインは null） */
     protected LoginUser currentUser() { return loginUser; }
